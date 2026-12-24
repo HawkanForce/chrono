@@ -29,7 +29,8 @@ List<AlarmSchedule> createSchedules(SettingGroup settings) {
     DailyAlarmSchedule(),
     WeeklyAlarmSchedule(
       settings.getSetting("Week Days"),
-      overridesSetting: settings.getSetting("Weekday Calendar"),
+      overridesSetting: settings.getSetting("Weekday Calendar")
+          as DateOverridesSetting,
     ),
     DatesAlarmSchedule(settings.getSetting("Dates")),
     RangeAlarmSchedule(
@@ -427,7 +428,8 @@ class Alarm extends CustomizableListItem {
       WeeklyAlarmSchedule.fromJson(
         json['schedules'][2],
         _settings.getSetting("Week Days"),
-        overridesSetting: _settings.getSetting("Weekday Calendar"),
+        overridesSetting: _settings.getSetting("Weekday Calendar")
+          as DateOverridesSetting,
       ),
       DatesAlarmSchedule.fromJson(
         json['schedules'][3],
