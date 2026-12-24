@@ -1,3 +1,4 @@
+import 'package:clock_app/settings/widgets/weekday_calendar_card.dart';
 import 'package:clock_app/settings/data/settings_schema.dart';
 import 'package:clock_app/settings/types/setting.dart';
 import 'package:clock_app/settings/types/setting_action.dart';
@@ -163,6 +164,12 @@ Widget? getSettingItemWidget(
       );
     } else if (item is DurationSetting) {
       return DurationSettingCard(
+        setting: item,
+        showAsCard: showAsCard,
+        onChanged: onChanged,
+      );
+    } else if (item is DateOverridesSetting) {
+      return WeekdayCalendarCard(
         setting: item,
         showAsCard: showAsCard,
         onChanged: onChanged,

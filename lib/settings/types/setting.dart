@@ -977,6 +977,84 @@ class DateTimeSetting extends Setting<List<DateTime>> {
   }
 }
 
+/// Single dates that differ from the chosen weekdays. Stored as "+yyyy-mm-dd"
+/// for an added date and "-yyyy-mm-dd" for a removed one.
+class DateOverridesSetting extends Setting<List<String>> {
+  DateOverridesSetting(
+    String name,
+    String Function(BuildContext) getLocalizedName, {
+    List<String> defaultValue = const [],
+    void Function(BuildContext, List<String>)? onChange,
+    String Function(BuildContext) getDescription = defaultDescription,
+    bool isVisual = true,
+    List<EnableConditionParameter> enableConditions = const [],
+    List<String> searchTags = const [],
+  }) : super(
+          name,
+          getLocalizedName,
+          getDescription,
+          defaultValue,
+          onChange,
+          enableConditions,
+          searchTags,
+          isVisual,
+          valueCopyGetter: List<String>.of,
+        );
+
+  static String _key(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  bool isAdded(DateTime date) => _value.contains('+${_key(date)}');
+
+  bool isRemoved(DateTime date) => _value.contains('-${_key(date)}');
+
+  /// Added dates, oldest first
+  List<DateTime> get addedDates => (_value
+          .where((entry) => entry.startsWith('+'))
+          .map((entry) => DateTime.parse(entry.substring(1)))
+          .toList())
+    ..sort();
+
+  bool isActive(DateTime date, List<int> weekdays) => weekdays
+          .contains(date.weekday)
+      ? !isRemoved(date)
+      : isAdded(date);
+
+  /// The new value after the user taps [date] in the calendar
+  List<String> toggled(DateTime date, List<int> weekdays) {
+    final key = _key(date);
+    final wasActive = isActive(date, weekdays);
+    final entries =
+        _value.where((entry) => entry.substring(1) != key).toList();
+    final isWeekday = weekdays.contains(date.weekday);
+    if (wasActive && isWeekday) entries.add('-$key');
+    if (!wasActive && !isWeekday) entries.add('+$key');
+    return entries;
+  }
+
+  @override
+  DateOverridesSetting copy() {
+    return DateOverridesSetting(
+      name,
+      getLocalizedName,
+      defaultValue: _value,
+      onChange: onChange,
+      getDescription: getDescription,
+      enableConditions: enableConditions,
+      isVisual: isVisual,
+      searchTags: searchTags,
+    );
+  }
+
+  @override
+  void loadValueFromJson(dynamic value) {
+    if (value is! List) return;
+    _value = value.whereType<String>().toList();
+  }
+}
+
 class DurationSetting extends Setting<TimeDuration> {
   DurationSetting(
     String name,

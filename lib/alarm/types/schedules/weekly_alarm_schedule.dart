@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:clock_app/common/data/weekdays.dart';
 import 'package:clock_app/alarm/logic/alarm_time.dart';
 import 'package:clock_app/alarm/types/alarm_runner.dart';
@@ -38,6 +39,9 @@ class WeeklyAlarmSchedule extends AlarmSchedule {
 
   late List<WeekdaySchedule> _weekdaySchedules = [];
   late final ToggleSetting<int> _weekdaySetting;
+  DateOverridesSetting? _overridesSetting;
+  // Rings on the next date added by hand, outside the chosen weekdays
+  AlarmRunner _extraRunner = AlarmRunner();
 
   @override
   bool get isDisabled => false;
@@ -72,16 +76,23 @@ class WeeklyAlarmSchedule extends AlarmSchedule {
   }
 
   @override
-  DateTime? get currentScheduleDateTime =>
-      nextWeekdaySchedule.alarmRunner.currentScheduleDateTime;
+  DateTime? get currentScheduleDateTime {
+    final weekly = nextWeekdaySchedule.alarmRunner.currentScheduleDateTime;
+    final extra = _extraRunner.currentScheduleDateTime;
+    if (weekly == null) return extra;
+    if (extra == null) return weekly;
+    return extra.isBefore(weekly) ? extra : weekly;
+  }
 
   @override
   int get currentAlarmRunnerId => _alarmRunner.id;
 
   int get currentWeekdayAlarmRunnerId => nextWeekdaySchedule.alarmRunner.id;
 
-  WeeklyAlarmSchedule(Setting weekdaySetting)
+  WeeklyAlarmSchedule(Setting weekdaySetting,
+      {DateOverridesSetting? overridesSetting})
       : _weekdaySetting = weekdaySetting as ToggleSetting<int>,
+        _overridesSetting = overridesSetting,
         _alarmRunner = AlarmRunner(),
         super();
 
@@ -105,11 +116,29 @@ class WeeklyAlarmSchedule extends AlarmSchedule {
     }
 
     for (WeekdaySchedule weekdaySchedule in _weekdaySchedules) {
-      DateTime alarmDate =
-          getWeeklyScheduleDateForTIme(time, weekdaySchedule.weekday);
+      DateTime alarmDate = getWeeklyScheduleDateForTIme(
+          time, weekdaySchedule.weekday,
+          isExcluded: _overridesSetting?.isRemoved);
       await weekdaySchedule.alarmRunner
           .schedule(alarmDate, description, alarmClock);
     }
+
+    await _scheduleExtra(time, weekdays, description, alarmClock);
+  }
+
+  Future<void> _scheduleExtra(Time time, List<int> weekdays,
+      String description, bool alarmClock) async {
+    final now = clock.now();
+    for (DateTime day in _overridesSetting?.addedDates ?? <DateTime>[]) {
+      final date = DateTime(
+          day.year, day.month, day.day, time.hour, time.minute, time.second);
+      // Selected weekdays are already covered by their own runner
+      if (date.isAfter(now) && !weekdays.contains(date.weekday)) {
+        await _extraRunner.schedule(date, description, alarmClock);
+        return;
+      }
+    }
+    await _extraRunner.cancel();
   }
 
   @override
@@ -117,6 +146,7 @@ class WeeklyAlarmSchedule extends AlarmSchedule {
     for (WeekdaySchedule weekday in _weekdaySchedules) {
       await weekday.alarmRunner.cancel();
     }
+    await _extraRunner.cancel();
   }
 
   @override
@@ -124,10 +154,14 @@ class WeeklyAlarmSchedule extends AlarmSchedule {
     return {
       'alarmRunner': _alarmRunner.toJson(),
       'weekdaySchedules': _weekdaySchedules.map((e) => e.toJson()).toList(),
+      if (_extraRunner.currentScheduleDateTime != null)
+        'extraRunner': _extraRunner.toJson(),
     };
   }
 
-  WeeklyAlarmSchedule.fromJson(Json json, Setting weekdaySetting) {
+  WeeklyAlarmSchedule.fromJson(Json json, Setting weekdaySetting,
+      {DateOverridesSetting? overridesSetting}) {
+    _overridesSetting = overridesSetting;
     _weekdaySetting = weekdaySetting as ToggleSetting<int>;
     if (json == null) {
       _alarmRunner = AlarmRunner();
@@ -137,16 +171,20 @@ class WeeklyAlarmSchedule extends AlarmSchedule {
         .map((e) => WeekdaySchedule.fromJson(e))
         .toList();
     _alarmRunner = AlarmRunner.fromJson(json['alarmRunner']);
+    _extraRunner = AlarmRunner.fromJson(json['extraRunner']);
   }
 
   @override
   bool hasId(int id) {
     return _weekdaySchedules
             .any((weekdaySchedule) => weekdaySchedule.alarmRunner.id == id) ||
+        _extraRunner.id == id ||
         _alarmRunner.id == id;
   }
 
   @override
-  List<AlarmRunner> get alarmRunners =>
-      _weekdaySchedules.map((e) => e.alarmRunner).toList();
+  List<AlarmRunner> get alarmRunners => [
+        ..._weekdaySchedules.map((e) => e.alarmRunner),
+        if (_extraRunner.currentScheduleDateTime != null) _extraRunner,
+      ];
 }

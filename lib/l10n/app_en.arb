@@ -233,6 +233,8 @@
   "@backupSettingGroupDescription": {},
   "alarmWeekdaysSetting": "Week Days",
   "@alarmWeekdaysSetting": {},
+  "alarmCalendarSetting": "Calendar",
+  "@alarmCalendarSetting": {},
   "alarmDatesSetting": "Dates",
   "@alarmDatesSetting": {},
   "alarmRangeSetting": "Date Range",

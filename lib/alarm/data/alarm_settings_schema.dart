@@ -96,6 +96,15 @@ SettingGroup alarmSettingsSchema = SettingGroup(
             ValueCondition(["Type"], (value) => value == WeeklyAlarmSchedule)
           ],
         ),
+        DateOverridesSetting(
+          "Weekday Calendar",
+          (context) => AppLocalizations.of(context)!.alarmCalendarSetting,
+          enableConditions: [
+            ValueCondition(["Type"], (value) => value == WeeklyAlarmSchedule),
+            // Always true. Gives the calendar card access to the weekdays.
+            ValueCondition(["Week Days"], (value) => true),
+          ],
+        ),
         DateTimeSetting(
           "Dates",
           (context) => AppLocalizations.of(context)!.alarmDatesSetting,

@@ -16,7 +16,9 @@ DateTime getScheduleDateForTime(
       scheduleDate.day, time.hour, time.minute, time.second);
 
   while (!alarmTime.isAfter(now)) {
-    alarmTime = alarmTime.add(Duration(days: interval));
+    // Step by calendar day, so the clock time survives daylight saving changes
+    alarmTime = DateTime(alarmTime.year, alarmTime.month,
+        alarmTime.day + interval, time.hour, time.minute, time.second);
   }
 
   return alarmTime;
@@ -24,10 +26,12 @@ DateTime getScheduleDateForTime(
 
 // Calculates the DateTime when the provided `time` will next occur on the
 // provided `weekday`
-DateTime getWeeklyScheduleDateForTIme(Time time, int weekday) {
+DateTime getWeeklyScheduleDateForTIme(Time time, int weekday,
+    {bool Function(DateTime)? isExcluded}) {
   DateTime dateTime = getScheduleDateForTime(time);
-  while (dateTime.weekday != weekday) {
-    dateTime = dateTime.add(const Duration(days: 1));
+  while (dateTime.weekday != weekday || (isExcluded?.call(dateTime) ?? false)) {
+    dateTime = DateTime(dateTime.year, dateTime.month, dateTime.day + 1,
+        time.hour, time.minute, time.second);
   }
   return dateTime;
 }
